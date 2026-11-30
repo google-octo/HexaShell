@@ -39,7 +39,7 @@ numpy==2.2.5
 opencv_python_headless==4.11.0.86
 packaging==26.3
 pandas==2.3.3
-pillow==12.3.0
+pillow==13.0.0
 pycollada==0.9.3
 pyparsing==3.3.3
 pyquaternion==0.9.9
