@@ -1,0 +1,40 @@
+# clean_the_desktop
+
+## Judging
+- Five ordered stages on desk `z` ~0.75 m: (1) pen on left into far-left holder, (2) close
+  laptop lid, (3) tissue into right bin, (4) mouse right of laptop, (5) stand pencil box up.
+- Per-stage StepOut budgets `(600, 600, 600, 600, 300)` inside the 2700-step cap end the run
+  early if any single stage exceeds 600 steps (300 on the last) (1 ep).
+
+## Flow
+1. Pen -> holder (left): sample pen at `head (116, 330)` (`~(0.54, 0.41, 0.76)`) and holder rim
+   at `head (125, 224)` (`z=0.84` -> `~(0.74, 0.45, 0.84)`). Grasp pen at `z` 0.76 (`pitch=90,
+   yaw=-90, roll=0`), lift to `z` 0.96, move to `(0.74, 0.45, 0.94)` at `pitch=15, yaw=0,
+   roll=0` (pen vertical), lower to `z` 0.87, and open (1 ep, 20 demos).
+2. Laptop: move behind screen top (`x` ~0.86, `y` ~0.04, `z` ~0.94, `pitch=35`), push forward
+   and down (`contact=True`) through `(0.74, 0.04, 0.93)` to `(0.59, 0.04, 0.78)` until shut
+   (1 ep, 20 demos).
+3. Tissue & mouse: pick tissue (`head (180, 314)`, `~(0.58, 0.31, 0.76)`) with left, turn
+   `waist(yaw_deg=-25)` or hand off to right to drop into bin (`~(0.76, -0.28, 0.96)`), then
+   pick mouse (`head (201, 227)`) and place right of laptop at `(0.60, -0.19, 0.76)` (1 ep,
+   20 demos).
+4. Pencil box (right): grasp lying cylinder (`head (555, 275)`, `~(0.64, -0.45, 0.77)`), lift
+   and tilt to `pitch=0` (`z` 0.86) to stand upright on its base, then open (20 demos).
+
+## Verified parameters
+- Desk `z` is ~0.748 m; table grasps hold at TCP `z` 0.755-0.775 m (pen ~1.1 cm) (20 demos, 1
+  ep).
+- Holder opening is at `(0.74, 0.45, 0.84)`; `pitch=15, yaw=0, roll=0` or `roll=180` reaches
+  `(0.74, 0.45, 0.94)` cleanly with the held pen vertical (1 ep).
+
+## Common failures and fixes
+- Do not write rotation-matrix math or `dry_run` grid loops (wastes turns and triggers 600-step
+  StepOut): execute Stage 1 in Turn 1-2 using `pitch=15, yaw=0, roll=0` (1 ep).
+- Clear the right arm to `(0.58, -0.42, 0.95)` before dropping tissue into the right trash bin
+  so the home right gripper does not block the bin mouth (1 ep).
+- Wire-mesh pen holder passes depth rays to the desk; project `head (125, 224)` with `z=0.840`
+  via `robot.to_world('head', (125, 224), z=0.840)` (1 ep).
+
+## Typical step costs
+- Demos take 1709-2623 steps (median 2588, 20 demos): pen ~250, laptop ~180, tissue ~450, mouse
+  ~450, pencil box ~250; complete 1-2 stages per turn within each 600-step stage timer (1 ep).

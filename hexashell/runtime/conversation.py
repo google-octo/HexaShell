@@ -137,6 +137,10 @@ class Conversation:
                 kept = [b for b in blocks if b.get("type") not in THINKING]
                 cleared += len(blocks) - len(kept)
                 message["_blocks"] = kept
+            for call in message.get("tool_calls") or []:
+                if "extra_content" in call:
+                    call.pop("extra_content", None)
+                    cleared += 1
         return cleared
 
     def _placeholder(self, part: dict[str, Any]) -> dict[str, Any]:

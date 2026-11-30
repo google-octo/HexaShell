@@ -338,6 +338,104 @@ class Engine:
             c.empty_cache()
 
 
+class OpenWeightsEngine:
+    """Open-weights fallback engine (GroundingDINO + SAM 2.1 via transformers) when sam3.pt is absent."""
+
+    def __init__(self, *, dino_id: str = "IDEA-Research/grounding-dino-base", sam_id: str = "facebook/sam2.1-hiera-large"):
+        if not torch.cuda.is_available():
+            raise RuntimeError("no CUDA device is visible")
+        from transformers import (
+            AutoModelForZeroShotObjectDetection,
+            AutoProcessor,
+            Sam2Model,
+            Sam2Processor,
+        )
+
+        self.dino_proc = AutoProcessor.from_pretrained(dino_id)
+        self.dino = AutoModelForZeroShotObjectDetection.from_pretrained(dino_id).to("cuda").eval()
+        self.sam_proc = Sam2Processor.from_pretrained(sam_id)
+        self.sam = Sam2Model.from_pretrained(sam_id).to("cuda").eval()
+        self.gpu_name = torch.cuda.get_device_name(0)
+        self.bf16_values = 0
+
+    def encode(self, rgb: np.ndarray) -> Picture:
+        h, w = rgb.shape[:2]
+        return Picture(trunk=[np.ascontiguousarray(rgb)], h=h, w=w, nbytes=int(rgb.nbytes))
+
+    def by_text(self, pic: Picture, text: str, max_masks: int, min_score: float) -> Found:
+        rgb = pic.trunk[0]
+        pil = Image.fromarray(rgb)
+        q = text.strip().lower()
+        if not q.endswith("."):
+            q = q + "."
+        with torch.inference_mode():
+            inputs = self.dino_proc(images=pil, text=q, return_tensors="pt").to("cuda")
+            outputs = self.dino(**inputs)
+            res = self.dino_proc.post_process_grounded_object_detection(
+                outputs,
+                inputs.input_ids,
+                threshold=max(0.08, min_score * 0.5),
+                text_threshold=0.10,
+                target_sizes=[(pic.h, pic.w)],
+            )[0]
+            boxes = res["boxes"].detach().cpu().numpy()
+            scores = res["scores"].detach().cpu().numpy()
+            if len(scores) == 0:
+                return []
+            order = np.argsort(-scores, kind="stable")
+            out: Found = []
+            max_area = 0.25 * pic.h * pic.w
+            for idx in order:
+                if len(out) >= max_masks:
+                    break
+                sc = float(scores[idx])
+                if sc < min_score:
+                    continue
+                bx = [float(v) for v in boxes[idx]]
+                bw = max(0.0, bx[2] - bx[0])
+                bh = max(0.0, bx[3] - bx[1])
+                if bw * bh > max_area:
+                    continue
+                sam_in = self.sam_proc(images=pil, input_boxes=[[bx]], return_tensors="pt").to("cuda")
+                sam_out = self.sam(**sam_in, multimask_output=False)
+                masks = self.sam_proc.post_process_masks(sam_out.pred_masks.cpu(), sam_in["original_sizes"])[0]
+                m = (np.asarray(masks).reshape(-1, pic.h, pic.w)[0] > 0.0)
+                if int(m.sum()) > max_area:
+                    continue
+                out.append((m, sc))
+            return out
+
+    def by_prompt(
+        self, pic: Picture, points, labels, box, multimask: bool, max_masks: int, min_score: float
+    ) -> Found:
+        rgb = pic.trunk[0]
+        pil = Image.fromarray(rgb)
+        kw: dict[str, Any] = {"images": pil, "return_tensors": "pt"}
+        if points is not None:
+            kw["input_points"] = [[[[float(x), float(y)] for x, y in points]]]
+            kw["input_labels"] = [[[int(v) for v in labels]]]
+        if box is not None:
+            kw["input_boxes"] = [[[float(v) for v in box]]]
+        with torch.inference_mode():
+            sam_in = self.sam_proc(**kw).to("cuda")
+            sam_out = self.sam(**sam_in, multimask_output=bool(multimask))
+            masks = self.sam_proc.post_process_masks(sam_out.pred_masks.cpu(), sam_in["original_sizes"])[0]
+            iou_scores = sam_out.iou_scores.detach().cpu().numpy().reshape(-1)
+            masks_np = np.asarray(masks).reshape(-1, pic.h, pic.w) > 0.0
+            order = [i for i in np.argsort(-iou_scores, kind="stable") if float(iou_scores[i]) >= min_score][:max_masks]
+            return [(masks_np[i], float(min(1.0, max(0.0, iou_scores[i])))) for i in order]
+
+    def warm_up(self) -> None:
+        rgb = np.zeros((240, 320, 3), np.uint8)
+        rgb[60:160, 100:220] = (200, 30, 30)
+        pic = self.encode(rgb)
+        self.by_text(pic, "red square", 2, 0.0)
+        self.by_prompt(pic, [[160, 110]], [1], None, True, 3, 0.0)
+
+    memory = staticmethod(Engine.memory)
+    trim = staticmethod(Engine.trim)
+
+
 # -- the cache ---------------------------------------------------------------------------------------
 
 
@@ -761,14 +859,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.pid_file:
         Path(args.pid_file).write_text(f"{os.getpid()}\n")
     checkpoint = str(Path(args.checkpoint).expanduser())
-    if not Path(checkpoint).is_file():
-        log(f"checkpoint not found: {checkpoint}")
-        return 2
     torch.set_num_threads(min(4, os.cpu_count() or 1))
     log(f"starting: pid {os.getpid()}, CUDA_VISIBLE_DEVICES={os.environ.get('CUDA_VISIBLE_DEVICES')}, "
         f"port {args.port}, checkpoint {checkpoint}")
     t0 = time.time()
-    engine = Engine(checkpoint, fp32_weights=args.fp32_weights, text_cache=args.text_cache)
+    if Path(checkpoint).is_file():
+        engine: Any = Engine(checkpoint, fp32_weights=args.fp32_weights, text_cache=args.text_cache)
+    else:
+        log(f"checkpoint {checkpoint} not found; loading open-weights GroundingDINO + SAM 2.1 fallback engine")
+        checkpoint = "hf:IDEA-Research/grounding-dino-base+facebook/sam2.1-hiera-large"
+        engine = OpenWeightsEngine()
     loaded = engine.memory()["torch_alloc_mb"]
     rss = host_rss_mb()
     release_host_memory()

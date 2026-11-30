@@ -157,7 +157,8 @@ def render(image: np.ndarray, *, cam: str, grid: bool = False, marks: Iterable |
         if not view.mark(x, y, label, color):
             notes.append(f"mark {label or i} at ({x:.0f}, {y:.0f}) is outside the {cam} picture"
                          + (" region" if crop else ""))
-    title = cam if crop is None else f"{cam} x{view.zoom:.1f} [{view.x0}..{view.x1}]x[{view.y0}..{view.y1}]"
+    oh, ow = image.shape[:2]
+    title = f"{cam} ({ow}x{oh})" if crop is None else f"{cam} x{view.zoom:.1f} [{view.x0}..{view.x1}]x[{view.y0}..{view.y1}] (of {ow}x{oh})"
     _text(view.image, title, (4, view.image.shape[0] - 18 if grid else view.image.shape[0] - 4), 0.5, (255, 255, 0))
     return view.image, notes
 

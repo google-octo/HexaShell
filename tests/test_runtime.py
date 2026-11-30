@@ -110,6 +110,33 @@ def test_dropped_pictures_clear_later_thinking():
     assert turns[5] == {"role": "assistant", "content": [{"type": "text", "text": "(no reply)"}]}
 
 
+def test_gemini_extra_content_roundtrip_and_trim():
+    """Gemini extra_content.google.thought_signature on tool_calls is preserved by Episode._normalise
+    and cleared on turns after a dropped picture."""
+    import fakes
+
+    sig = {"google": {"thought_signature": "sig_turn_1"}}
+    c1 = dict(fakes.python_call("print(1)"), extra_content=sig)
+    c2 = dict(fakes.finish_call("stuck", "done"), extra_content={"google": {"thought_signature": "sig_turn_2"}})
+    _, _, seen = _run_scripted([[c1], [c2]])
+    assistant_msgs = [m for m in seen[1] if m["role"] == "assistant"]
+    assert assistant_msgs[0]["tool_calls"][0].get("extra_content") == sig
+
+    conv = conversation.Conversation("sys", images_max=1, images_low=1, bytes_max=10**9)
+    img = (np.random.default_rng(0).random((48, 64, 3)) * 255).astype(np.uint8)
+    conv.user("turn 0")
+    conv.assistant("", [{"id": "c0", "type": "function", "function": {"name": "python", "arguments": "{}"},
+                         "extra_content": {"google": {"thought_signature": "s0"}}}])
+    conv.user("turn 1", [conv.picture(img, "look 1")])
+    conv.assistant("", [{"id": "c1", "type": "function", "function": {"name": "python", "arguments": "{}"},
+                         "extra_content": {"google": {"thought_signature": "s1"}}}])
+    conv.user("turn 2", [conv.picture(img, "look 2")])
+    assert conv.trim() == [1]
+    assistant_after = [m for m in conv.messages if m["role"] == "assistant"]
+    assert "extra_content" in assistant_after[0]["tool_calls"][0]
+    assert "extra_content" not in assistant_after[1]["tool_calls"][0]
+
+
 def test_task_card_skill():
     import fakes
     from hexashell.state import parse_obs

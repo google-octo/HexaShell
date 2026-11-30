@@ -1,0 +1,25 @@
+{
+  "files": {
+    "clean_the_desktop.md": "610ea44543ccf7190bd1b33d6471b36cd7042a14926d7c2116f7c684b49665e4",
+    "clean_the_desktop_generalized.md": "610ea44543ccf7190bd1b33d6471b36cd7042a14926d7c2116f7c684b49665e4",
+    "hold_pot.md": "4ddbcd051149d953a7855c11aaa8a9fc0e41e1f50d72c95b872f9518722e98b1",
+    "open_door.md": "971ebf3036374eb30781d1374f6ad208bea467f5b3a08b15b5c45b3a95cd488e",
+    "pick_billiards_color.md": "c1ae96ff3e384cd17de0dc723cf530da90a1eed37b9cc1a750509af5b827b0a2",
+    "pick_block_color.md": "c98dd60f8f700ed9f9f534d2323619159cc51d35ef80eacf0427bb7a3ba3a02a",
+    "pick_block_number.md": "c9473b52d881714eedb117c16e634cdf4243287d1c04682b1b80eb4a261c1369",
+    "pick_block_shape.md": "7c0c364d63609f6520a256b8a12c4ef42fe90c16aeba0417f9b32a3be9b3ce30",
+    "pick_block_size.md": "eee45ef293223a60f99f5107c8630ec83e0e7d169ea870c8ad28b7927431b1a3",
+    "pick_common_sense.md": "70c2e49eb6cd70b58772a69f9c5dcdea39df89eeda3acce926f85ea637321a55",
+    "pick_follow_logic_or.md": "8ab247b686d11844515941248a457aa8bc2eec45a127b178a15a8388185c6f6e",
+    "pick_object_type.md": "e449efdc56a420940de700d19527b64de5cdffbf7b122ffafcc8adde08d20189",
+    "pick_specific_object.md": "1ab9bb68cd07392c9ce90c53b83c592356feae067cbba07c25bd3e5b7b19434f",
+    "place_block_into_box.md": "f580fcf885e80285f53ba6a0d6b7944e6ec1b056304db691d6f3ed7dd4ca6f84",
+    "pour_workpiece.md": "ad43a91c408c9d7cec995959b95ea6b5a22ade33947c2264a8c737131a87d487",
+    "scoop_popcorn.md": "c8f5e4ce11d51f3f434882a3339da402badf5d573af8621047ab842aea9e40d9",
+    "sorting_packages.md": "8dc7035bc80209524abbac03f64e4bfee9edc8a2b3040ed0fa262906aa6c9fb1",
+    "sorting_packages_continuous.md": "f198ca6aaa05425f5514f9d8f82a4f5493e3c351809ed58f19a57b795ecba4bc",
+    "stock_and_straighten_shelf.md": "5cf74511eeed73172a8ba2ba99032e639aa658ef4041f1b5c02c0def952874d5",
+    "straighten_object.md": "9cb346b474ad230175dbf5571d4d5dd357c28b7cc79f4ec8564754f174cb5b31",
+    "take_wrong_item_shelf.md": "d259e018be4ca3bb13f6ee9c18bcae10621720e7a91ca0efd4b2491646e9cd06"
+  }
+}
