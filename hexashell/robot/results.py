@@ -54,6 +54,22 @@ class Move:
     def ok(self) -> bool:
         return self.reached and not self.blocked and not self.dropped
 
+    @property
+    def xyz(self) -> tuple[float, float, float]:
+        return self.at
+
+    @property
+    def x(self) -> float:
+        return float(self.at[0])
+
+    @property
+    def y(self) -> float:
+        return float(self.at[1])
+
+    @property
+    def z(self) -> float:
+        return float(self.at[2])
+
     def __repr__(self) -> str:
         p, y, r = self.angles
         pose = f"{_xyz(self.at)} pitch {_deg(p)} yaw {_deg(y)} roll {_deg(r)}"
@@ -167,6 +183,16 @@ class Mask:
 
     __str__ = __repr__
 
+    @property
+    def center(self) -> tuple[float, float]:
+        """Alias for ``centroid`` so ``m.center`` works interchangeably with ``m.centroid``."""
+        return self.centroid
+
+    @property
+    def name(self) -> str:
+        """Alias for ``label`` so ``m.name`` works interchangeably with ``m.label``."""
+        return self.label
+
 
 class MaskList(list):
     """A list of masks that prints one per line."""
@@ -245,6 +271,18 @@ class Thing:
     def xyz(self) -> tuple[float, float, float]:
         return self.center
 
+    @property
+    def x(self) -> float:
+        return float(self.center[0])
+
+    @property
+    def y(self) -> float:
+        return float(self.center[1])
+
+    @property
+    def z(self) -> float:
+        return float(self.center[2])
+
     def __repr__(self) -> str:
         name = f"Thing#{self.id} '{self.label}'" if self.id else f"Thing '{self.label}'"
         if not self.found:
@@ -297,6 +335,18 @@ class Spot:
     def __len__(self):
         return 3
 
+    @property
+    def x(self) -> float:
+        return float(self[0])
+
+    @property
+    def y(self) -> float:
+        return float(self[1])
+
+    @property
+    def z(self) -> float:
+        return float(self[2])
+
     def __repr__(self) -> str:
         if self.xyz is None:
             return f"Spot {self.cam} ({self.px[0]:.0f}, {self.px[1]:.0f}): NONE — {self.warning}"
@@ -331,6 +381,38 @@ class ArmStatus:
     def xyz(self):
         return self.at
 
+    @property
+    def pose(self):
+        return self.at
+
+    @property
+    def x(self) -> float:
+        return float(self.at[0])
+
+    @property
+    def y(self) -> float:
+        return float(self.at[1])
+
+    @property
+    def z(self) -> float:
+        return float(self.at[2])
+
+    @property
+    def pitch(self) -> float:
+        return float(self.angles[0])
+
+    @property
+    def yaw(self) -> float:
+        return float(self.angles[1])
+
+    @property
+    def roll(self) -> float:
+        return float(self.angles[2])
+
+    @property
+    def width_m(self) -> float:
+        return round(0.09 * float(self.gripper), 4)
+
     def __repr__(self) -> str:
         p, y, r = self.angles
         if self.goal <= 0.05:
@@ -357,6 +439,10 @@ class Status:
         if self.step is None or self.step_limit is None:
             return None
         return max(0, self.step_limit - self.step)
+
+    @property
+    def steps(self) -> int | None:
+        return self.step
 
     def __getitem__(self, arm: str) -> ArmStatus:
         return self.arms[arm]
@@ -388,6 +474,26 @@ class CameraInfo:
     #: a camera with its full intrinsics (the real robot's): the vertical focal length and the matrix
     fy_px: float | None = None
     k: list[list[float]] | None = None
+
+    @property
+    def image_size(self) -> tuple[int, int]:
+        return (self.width, self.height)
+
+    @property
+    def xyz(self) -> tuple[float, float, float]:
+        return self.position
+
+    @property
+    def x(self) -> float:
+        return float(self.position[0])
+
+    @property
+    def y(self) -> float:
+        return float(self.position[1])
+
+    @property
+    def z(self) -> float:
+        return float(self.position[2])
 
     def __repr__(self) -> str:
         return (f"Camera {self.name}: {self.width}x{self.height}, focal {self.focal_px:.1f} px, "
@@ -440,6 +546,10 @@ class TaskInfo:
         if self.step is None or self.step_limit is None:
             return None
         return max(0, self.step_limit - self.step)
+
+    @property
+    def steps(self) -> int | None:
+        return self.step
 
     def __repr__(self) -> str:
         lines = [f"Task: {self.instruction}"]

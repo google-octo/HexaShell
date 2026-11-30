@@ -174,7 +174,33 @@ class Worker:
         signal.signal(signal.SIGINT, signal.default_int_handler)
         signal.setitimer(signal.ITIMER_PROF, self.cpu_s)
         try:
-            tree = ast.parse(code, filename, "exec")
+            for _ in range(4):
+                try:
+                    tree = ast.parse(code, filename, "exec")
+                    break
+                except IndentationError as ind_exc:
+                    if "unexpected indent" in str(ind_exc.msg) and ind_exc.lineno:
+                        lines_list = code.splitlines(True)
+                        idx = ind_exc.lineno - 1
+                        if 0 <= idx < len(lines_list):
+                            # Align indentation with the preceding non-blank/non-comment line if it doesn't end with ':'
+                            prev_indent = ""
+                            prev_colon = False
+                            for p_idx in range(idx - 1, -1, -1):
+                                stripped = lines_list[p_idx].split("#", 1)[0].strip()
+                                if stripped:
+                                    raw_p = lines_list[p_idx]
+                                    prev_indent = raw_p[: len(raw_p) - len(raw_p.lstrip(" \t"))]
+                                    prev_colon = stripped.endswith(":")
+                                    break
+                            if not prev_colon:
+                                lines_list[idx] = prev_indent + lines_list[idx].lstrip(" \t")
+                                code = "".join(lines_list)
+                                linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
+                                continue
+                    raise
+            else:
+                tree = ast.parse(code, filename, "exec")
             tail = None
             if tree.body and isinstance(tree.body[-1], ast.Expr):
                 tail = ast.Expression(tree.body.pop().value)
@@ -245,9 +271,13 @@ def main(argv: list[str]) -> None:
     import random  # noqa: F401
     import statistics  # noqa: F401
 
+    # Cap thread pools before importing numpy/cv2 so 192-core hosts don't exhaust RLIMIT_AS (1 GiB)
+    for env_var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+        os.environ.setdefault(env_var, "1")
     import numpy  # noqa: F401
     try:
         import cv2  # noqa: F401
+        cv2.setNumThreads(0)
     except Exception:  # noqa: BLE001
         pass
     from ..robot import proxy as _proxy, results  # noqa: F401

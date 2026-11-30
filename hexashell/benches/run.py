@@ -21,7 +21,7 @@ from dataclasses import fields
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-BENCHES = ("robocasa", "libero", "robotwin")
+BENCHES = ("robocasa", "libero", "robotwin", "carrefour")
 
 
 def bench_defaults(bench: str, task: str) -> dict:
@@ -39,13 +39,18 @@ def bench_defaults(bench: str, task: str) -> dict:
 
         P.check_task(task)
         return {"max_turns": P.REPLIES, "budget_s": P.EPISODE_S, "ladder": False}
+    if bench == "carrefour":
+        from .carrefour import protocol as P
+
+        _, meta = P.resolve_task(task)
+        return {"max_turns": int(meta.get("max_turns", P.REPLIES)), "budget_s": P.EPISODE_S, "ladder": False}
     raise ValueError(f"unknown benchmark {bench!r}")
 
 
 def make_session(bench: str, task: str, seed: int, *, python: str, env_file: str | None, egl: str | None,
                  split: str | None = None):
-    if split and bench != "robocasa":
-        raise ValueError(f"--split is RoboCasa's; {bench} has one test set")
+    if split and bench not in ("robocasa", "carrefour"):
+        raise ValueError(f"--split is supported for robocasa and carrefour; {bench} has one test set")
     if bench == "robocasa":
         from .robocasa.session import CasaSession
 
@@ -61,6 +66,15 @@ def make_session(bench: str, task: str, seed: int, *, python: str, env_file: str
 
         return RoboTwinSession({"task_name": task, "eval_seed": seed}, python=python, env_file=env_file,
                                egl_device=egl)
+    if bench == "carrefour":
+        from .carrefour.session import CarrefourSession
+
+        return CarrefourSession(
+            {"task_name": task, "eval_seed": seed, "split": split or "train"},
+            python=python,
+            env_file=env_file,
+            egl_device=egl,
+        )
     raise ValueError(f"unknown benchmark {bench!r}")
 
 
@@ -106,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sim-socket", default=None,
                     help="play on the warm simulator server at this unix socket (python -m hexashell.benches.daemon)")
     ap.add_argument("--split", default=None,
-                    help="RoboCasa's kitchens: pretrain50 (default) or pretrain ($HEXASHELL_ROBOCASA_SPLIT)")
+                    help="evaluation split: RoboCasa pretrain50/pretrain ($HEXASHELL_ROBOCASA_SPLIT) or Carrefour train/val/test ($HEXASHELL_CARREFOUR_SPLIT)")
     ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
     args = ap.parse_args(argv)
 

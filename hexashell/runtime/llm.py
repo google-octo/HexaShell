@@ -81,9 +81,10 @@ class Gateway:
     #: how a streamed answer is put back together (AnthropicGateway reads other events)
     pieces: Callable[[], Any] = None  # set below, after _Pieces
 
-    def __init__(self, base_url: str, api_key: str, model: str, *, reasoning_effort: str | None = "high",
-                 max_tokens: int | None = 8192, request_timeout_s: float = 900.0, retries: int = 10,
-                 stream: bool = True, log: Callable[[dict], None] | None = None, ca_file: str | None = None):
+    def __init__(self, base_url: str, api_key: str | Callable[[], str], model: str, *,
+                 reasoning_effort: str | None = "high", max_tokens: int | None = 8192,
+                 request_timeout_s: float = 900.0, retries: int = 10, stream: bool = True,
+                 log: Callable[[dict], None] | None = None, ca_file: str | None = None):
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.model = model
         self.reasoning_effort = reasoning_effort
@@ -93,11 +94,14 @@ class Gateway:
         self.retries = retries
         self.log = log or (lambda event: None)
         self.lost_s = 0.0  # seconds spent on failed attempts and the pauses after them
+        self._key_fn = api_key if callable(api_key) else None
+        key_str = api_key() if callable(api_key) else api_key
         # ca_file: a private CA the gateway's certificate is signed with (else the usual ones)
         verify = ssl.create_default_context(cafile=str(Path(ca_file).expanduser())) if ca_file else True
+        timeout = httpx.Timeout(connect=20.0, read=min(120.0, float(request_timeout_s)), write=30.0, pool=20.0)
         self._http = httpx.Client(
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            timeout=None, trust_env=False, verify=verify)
+            headers={"Authorization": f"Bearer {key_str}", "Content-Type": "application/json"},
+            timeout=timeout, trust_env=False, verify=verify)
 
     def close(self) -> None:
         self._http.close()
@@ -189,6 +193,8 @@ class Gateway:
     def _post(self, payload: bytes, timeout_s: float) -> tuple[int, Any, str | None]:
         """One attempt: the HTTP status (0 = no usable answer), the answer as a non-streaming
         request returns it, and what went wrong."""
+        if self._key_fn is not None:
+            self._http.headers["Authorization"] = f"Bearer {self._key_fn()}"
         if self.stream:
             return self._post_stream(payload, timeout_s)
         try:
@@ -352,6 +358,8 @@ class _Pieces:
             call["id"] = piece["id"]
         if piece.get("type"):
             call["type"] = piece["type"]
+        if piece.get("extra_content"):
+            call["extra_content"] = copy.deepcopy(piece["extra_content"])
         function = piece.get("function") or {}
         if function.get("name") and not call["function"]["name"]:
             call["function"]["name"] = function["name"]

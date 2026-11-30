@@ -302,3 +302,35 @@ def test_claude_unsigned_thinking_is_not_sent_back():
     finally:
         gw.close()
         fake.close()
+
+
+def test_gemini_extra_content_thought_signature_preserved():
+    """Gemini's OpenAI-compatible endpoint attaches extra_content.google.thought_signature on tool calls;
+    both streamed and non-streamed replies must preserve it."""
+    fake = FakeGateway()
+    streamed = llm.Gateway(fake.url, "k", "gemini-2.5-pro", reasoning_effort="high")
+    whole = llm.Gateway(fake.url, "k", "gemini-2.5-pro", reasoning_effort="high", stream=False)
+    sig = {"google": {"thought_signature": "EmUKXwodnb5_test_sig"}}
+    gem_calls = [{"id": "call_g1", "type": "function",
+                  "function": {"name": "python", "arguments": '{"code": "print(1)"}'},
+                  "extra_content": sig}]
+    gem_stream = _sse(
+        _delta(role="assistant", content=""),
+        _delta(tool_calls=[{"index": 0, "id": "call_g1", "type": "function",
+                            "function": {"name": "python", "arguments": '{"code": '},
+                            "extra_content": sig}]),
+        _delta(tool_calls=[{"index": 0, "function": {"arguments": '"print(1)"}'}}]),
+        {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
+        {"choices": [], "usage": USAGE})
+    gem_whole = [json.dumps({"choices": [{"index": 0, "finish_reason": "tool_calls", "message": {
+        "role": "assistant", "content": "", "tool_calls": gem_calls}}], "usage": USAGE}).encode()]
+    try:
+        fake.script[:] = [(200, SSE, gem_stream), (200, JSON, gem_whole)]
+        a = streamed.ask([{"role": "user", "content": "hi"}], [], deadline=time.monotonic() + 30)
+        b = whole.ask([{"role": "user", "content": "hi"}], [], deadline=time.monotonic() + 30)
+        assert a.calls == gem_calls and b.calls == gem_calls
+        _same(a, b)
+    finally:
+        streamed.close()
+        whole.close()
+        fake.close()

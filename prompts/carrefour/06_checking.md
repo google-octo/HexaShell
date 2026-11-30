@@ -1,0 +1,5 @@
+# 6. Checking and recovering
+
+- **After `robot.gripper("right", 0.54, gentle=True)`**: Check `g.holding`. If `not g.holding`, reopen (`robot.gripper("right", "open")`), inspect `robot.look("right_wrist")` + `robot.look("head", zoom=True)`, re-measure `item.center`, and advance `+2 cm` deeper along `+x` (or nudge `y` to center the carton between the pads) before clamping again.
+- **Look-alike distractor check**: If zoomed OCR on the front label reads a different French product noun than requested (for example `"FARINE DE BLE"` when searching for `"SUCRE PUR CANNE"`), keep `0` grasp steps and call `robot.reject_distractor(ocr_text="FARINE DE BLE")` immediately.
+- **Multi-order routing check (`full_5sku_multiorder_mission`)**: Call `info = robot.mission_info()` at the start, complete **all** `Aisle_10` items (`Bag 1` & `Bag 2`) first, then transit once to `Aisle_11` and complete all `Aisle_11` bays (distractor rejection, Tier-1 Z-squat pick into `Bag 1`, and OOS recovery + substitute pick into `Bag 2`). Never call `robot.navigate` back to `Aisle_10` after entering `Aisle_11`.

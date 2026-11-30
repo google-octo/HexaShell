@@ -32,6 +32,9 @@ export HEXASHELL_ROBOTWIN_PYTHON=/path/to/HexaShell/.venvs/bench-robotwin/bin/py
 export HEXASHELL_ROBOTWIN_ENV=/path/to/HexaShell/.bench-data/robotwin/env.sh
 # RoboCasa's kitchens: pretrain (RoboCasa's official evaluation split) or pretrain50 (the default when unset)
 export HEXASHELL_ROBOCASA_SPLIT=pretrain
+export HEXASHELL_CARREFOUR_PYTHON=/mnt/disks/agibot/carrefour_workspace/venvs/carrefour/bin/python
+export HEXASHELL_CARREFOUR_ENV=/mnt/disks/agibot/carrefour_workspace/env/carrefour_env.sh
+export HEXASHELL_CARREFOUR_SPLIT=train
 
 # The model's API key is read from deploy.yml api_key_file (~/.config/hexashell/api-key: one line,
 # chmod 600), else from $OPENAI_API_KEY. Never put the key in this repository.

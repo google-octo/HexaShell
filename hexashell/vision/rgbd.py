@@ -163,7 +163,15 @@ class DepthView:
         if not (robot_too or self.robot[yi, xi]):
             ok &= ~self.robot[rows, cols]
         if not np.count_nonzero(ok):
-            return None
+            ok = self.valid()[rows, cols]
+        if not np.count_nonzero(ok):
+            r2 = 6
+            rows2, cols2 = slice(max(0, yi - r2), min(h, yi + r2 + 1)), slice(max(0, xi - r2), min(w, xi + r2 + 1))
+            d2 = self.depth[rows2, cols2]
+            ok2 = self.valid()[rows2, cols2]
+            if not np.count_nonzero(ok2):
+                return None
+            return float(np.median(d2[ok2]))
         if ok[yi - rows.start, xi - cols.start]:
             ok &= np.abs(d - self.depth[yi, xi]) < 0.02
         return float(np.median(d[ok]))

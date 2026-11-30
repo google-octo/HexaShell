@@ -13,6 +13,7 @@ the :class:`~hexashell.runtime.session.Session`'s; RoboDojo's is built by :func:
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import time
@@ -128,6 +129,18 @@ class Settings:
     def api_key(self) -> str:
         path = Path(self.api_key_file).expanduser() if self.api_key_file else None
         if path is not None and path.exists():
+            if path.suffix == ".json":
+                now = time.monotonic()
+                cached = getattr(self, "_gcp_token", None)
+                if cached and now - cached[1] < 2400.0:
+                    return cached[0]
+                import subprocess
+                env = dict(os.environ, GOOGLE_APPLICATION_CREDENTIALS=str(path))
+                tok = subprocess.check_output(
+                    ["gcloud", "auth", "application-default", "print-access-token"],
+                    env=env, text=True, timeout=15).strip()
+                self._gcp_token = (tok, now)
+                return tok
             return path.read_text().strip()
         key = os.environ.get("OPENAI_API_KEY", "").strip()
         if not key:
@@ -201,7 +214,8 @@ class Episode:
                                             request_timeout_s=s.request_timeout_s, stream=s.stream, log=self.rec.event,
                                             ca_file=s.ca_file or None)
         elif s.api == "openai":
-            self.gateway = Gateway(s.api_base, s.api_key(), s.model, reasoning_effort=s.reasoning_effort,
+            s.api_key()
+            self.gateway = Gateway(s.api_base, s.api_key, s.model, reasoning_effort=s.reasoning_effort,
                                    max_tokens=s.max_tokens, request_timeout_s=s.request_timeout_s, stream=s.stream,
                                    log=self.rec.event, ca_file=s.ca_file or None)
         else:
@@ -278,10 +292,14 @@ class Episode:
 
     def _normalise(self, call: dict[str, Any], index: int) -> dict[str, Any]:
         function = call.get("function") or {}
-        return {"id": call.get("id") or f"call_{self.turns}_{index}", "type": "function",
-                "function": {"name": str(function.get("name") or ""),
-                             "arguments": function.get("arguments") if isinstance(function.get("arguments"), str)
-                             else json.dumps(function.get("arguments") or {})}}
+        out: dict[str, Any] = {
+            "id": call.get("id") or f"call_{self.turns}_{index}", "type": "function",
+            "function": {"name": str(function.get("name") or ""),
+                         "arguments": function.get("arguments") if isinstance(function.get("arguments"), str)
+                         else json.dumps(function.get("arguments") or {})}}
+        if call.get("extra_content"):
+            out["extra_content"] = copy.deepcopy(call["extra_content"])
+        return out
 
     def _answer(self, call: dict[str, Any]) -> str:
         name = call["function"]["name"]
